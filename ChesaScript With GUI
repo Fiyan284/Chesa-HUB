@@ -1,0 +1,211 @@
+-- Cela Hub GUI (SpeedHubX style + AntiAFK + Close + Draggable + Fixed Background + Spam Text)
+-- Game: https://www.roblox.com/games/126884695634066/Grow-a-Garden
+
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local LocalPlayer = Players.LocalPlayer
+local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+-- UI Setup
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CelaGUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Background Image
+local img = Instance.new("ImageLabel")
+img.Name = "BGImage"
+img.Size = UDim2.new(1, 0, 1, 0)
+img.Position = UDim2.new(0, 0, 0, 0)
+img.BackgroundTransparency = 1
+img.Image = "https://raw.githubusercontent.com/Fiyan284/aru/refs/heads/main/aru.jpg"
+img.ZIndex = -1
+img.Parent = ScreenGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 360, 0, 240)
+MainFrame.Position = UDim2.new(0, 50, 0.5, -120)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.BorderSizePixel = 0
+MainFrame.Name = "MainFrame"
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local Title = Instance.new("TextLabel")
+Title.Text = "Cela Hub"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 20
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.BackgroundTransparency = 1
+Title.Size = UDim2.new(1, -30, 0, 30)
+Title.Position = UDim2.new(0, 10, 0, 0)
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = MainFrame
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Text = "✕"
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 18
+CloseBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -30, 0, 0)
+CloseBtn.Parent = MainFrame
+CloseBtn.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+local Container = Instance.new("Frame")
+Container.Size = UDim2.new(1, -20, 1, -40)
+Container.Position = UDim2.new(0, 10, 0, 35)
+Container.BackgroundTransparency = 1
+Container.Name = "Container"
+Container.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0, 6)
+UIListLayout.FillDirection = Enum.FillDirection.Vertical
+UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Parent = Container
+
+local function createLabel(text)
+    local lbl = Instance.new("TextLabel")
+    lbl.Text = text
+    lbl.Font = Enum.Font.GothamSemibold
+    lbl.TextSize = 14
+    lbl.TextColor3 = Color3.fromRGB(200, 200, 200)
+    lbl.BackgroundTransparency = 1
+    lbl.Size = UDim2.new(1, 0, 0, 20)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = Container
+end
+
+local function createButton(name, callback)
+    local btn = Instance.new("TextButton")
+    btn.Text = name
+    btn.Font = Enum.Font.Gotham
+    btn.TextSize = 16
+    btn.Size = UDim2.new(1, 0, 0, 30)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.BorderSizePixel = 0
+    btn.MouseButton1Click:Connect(callback)
+    btn.Parent = Container
+    return btn
+end
+
+local function createInput(labelText, callback)
+    createLabel(labelText)
+    local box = Instance.new("TextBox")
+    box.PlaceholderText = labelText
+    box.Font = Enum.Font.Gotham
+    box.TextSize = 14
+    box.Size = UDim2.new(1, 0, 0, 30)
+    box.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    box.TextColor3 = Color3.fromRGB(255, 255, 255)
+    box.ClearTextOnFocus = false
+    box.BorderSizePixel = 0
+    box.FocusLost:Connect(function()
+        callback(box.Text)
+    end)
+    box.Parent = Container
+end
+
+-- WalkSpeed Multiplier
+createInput("WalkSpeed Multiplier (1 - 5)", function(text)
+    local mult = tonumber(text)
+    if mult and mult >= 1 and mult <= 5 then
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid")
+        if hum then
+            hum.WalkSpeed = 16 * mult
+            StarterGui:SetCore("SendNotification", {
+                Title = "Speed Set",
+                Text = tostring(16 * mult),
+                Duration = 3
+            })
+        end
+    end
+end)
+
+-- Anti-AFK Toggle
+local antiAfk = false
+createButton("Toggle Anti-AFK", function()
+    antiAfk = not antiAfk
+    if antiAfk then
+        StarterGui:SetCore("SendNotification", {
+            Title = "Anti-AFK",
+            Text = "Enabled",
+            Duration = 4
+        })
+        spawn(function()
+            while antiAfk do
+                VirtualInputManager:SendKeyEvent(true, "Space", false, game)
+                task.wait(1)
+                VirtualInputManager:SendKeyEvent(false, "Space", false, game)
+                task.wait(59)
+            end
+        end)
+    else
+        StarterGui:SetCore("SendNotification", {
+            Title = "Anti-AFK",
+            Text = "Disabled",
+            Duration = 4
+        })
+    end
+end)
+
+-- Spam Text + Timer
+local spamText = ""
+local spamDelay = 5
+local isSpamming = false
+
+createInput("Spam Text", function(text)
+    spamText = text
+end)
+
+createInput("Spam Timer (1 - 20 sec)", function(text)
+    local delayValue = tonumber(text)
+    if delayValue and delayValue >= 1 and delayValue <= 20 then
+        spamDelay = delayValue
+        StarterGui:SetCore("SendNotification", {
+            Title = "Timer Set",
+            Text = spamDelay .. " second(s)",
+            Duration = 3
+        })
+    end
+end)
+
+createButton("Start/Stop Spam", function()
+    isSpamming = not isSpamming
+    if isSpamming then
+        StarterGui:SetCore("SendNotification", {
+            Title = "Spam Started",
+            Text = spamText,
+            Duration = 3
+        })
+        spawn(function()
+            while isSpamming do
+                if spamText ~= "" then
+                    game:GetService("ReplicatedStorage"):WaitForChild("DefaultChatSystemChatEvents"):WaitForChild("SayMessageRequest"):FireServer(spamText, "All")
+                end
+                task.wait(spamDelay)
+            end
+        end)
+    else
+        StarterGui:SetCore("SendNotification", {
+            Title = "Spam Stopped",
+            Text = "Done",
+            Duration = 3
+        })
+    end
+end)
+
+-- Notify
+StarterGui:SetCore("SendNotification", {
+    Title = "Cela Hub",
+    Text = "GUI Loaded with Spam Feature",
+    Duration = 4
+})
